@@ -11,15 +11,23 @@
   // true  = each order is sent only once (the fix a developer would make).
   var SEND_ONCE = false;
 
+  // Paid-only switch (Meta project P1, 12 Dec).
+  // false = the page sends a purchase for every order, paid or not
+  //         (the WooCommerce + Klarna bug: an unpaid order counted as a sale).
+  // true  = the page sends a purchase only when the payment is confirmed.
+  var PAID_ONLY = false;
+
   var q = new URLSearchParams(location.search);
   var order = q.get('order');
   var value = parseFloat(q.get('value') || '0');
   var currency = q.get('currency') || 'USD';
+  var status = q.get('status') || 'paid';
 
   var sent = JSON.parse(localStorage.getItem('sent_orders') || '[]');
   var alreadySent = sent.indexOf(order) !== -1;
+  var heldUnpaid = PAID_ONLY && status !== 'paid';
 
-  if (order && !(SEND_ONCE && alreadySent)) {
+  if (order && !(SEND_ONCE && alreadySent) && !heldUnpaid) {
     window.dataLayer.push({ ecommerce: null });
     window.dataLayer.push({
       event: 'purchase',
@@ -51,11 +59,63 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </head>
 <body>
 <h1>Thank you</h1>
-<p>Order <strong id="o"></strong>, total <span id="v"></span></p>
+<p>Order <strong id="o"></strong>, total <span id="v"></span>, payment <strong id="s"></strong></p>
+<p id="note"></p>
 <p><a href="index.html">Back to the store</a></p>
+
+<hr>
+<h2>Lab only: what the store's server knows about this order</h2>
+<p>A real store keeps this on its server; the browser never shows it. Here you download it
+and give it to <code>capi_send.py</code>, which plays the server.</p>
+<p><button id="dl">Download order file for the server</button></p>
+<pre id="handoff"></pre>
+
 <script>
   document.getElementById('o').textContent = order || '(none)';
   document.getElementById('v').textContent = value.toFixed(2) + ' ' + currency;
+  document.getElementById('s').textContent = status;
+  if (heldUnpaid) {
+    document.getElementById('note').textContent =
+      'Payment pending: no purchase was sent from this page (PAID_ONLY is on).';
+  }
+
+  function cookie(name) {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  // Everything a store's server holds at checkout: the order, the email,
+  // and what the browser sends along with every request (cookies, user agent).
+  function handoff() {
+    return {
+      order_id: order,
+      status: status,
+      value: value,
+      currency: currency,
+      content_ids: ['LAMP-OAK-01'],
+      email: localStorage.getItem('email_' + order),
+      event_source_url: location.href,
+      client_user_agent: navigator.userAgent,
+      fbp: cookie('_fbp'),
+      fbc: cookie('_fbc')
+    };
+  }
+
+  function show() {
+    document.getElementById('handoff').textContent = JSON.stringify(handoff(), null, 2);
+  }
+  setTimeout(show, 1500); // the pixel may write _fbp a moment after the page loads
+
+  document.getElementById('dl').onclick = function () {
+    show();
+    var blob = new Blob([JSON.stringify(handoff(), null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'order-' + order + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
 </script>
 </body>
 </html>

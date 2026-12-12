@@ -14,14 +14,23 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 </head>
 <body>
 <h1>Oak floor lamp - 129.00 USD</h1>
-<button id="buy">Buy now</button>
+<p><label>Email for the receipt: <input id="email" type="email" value="buyer@example.com"></label></p>
+<p>
+  <button id="buy">Buy now (card, paid at once)</button>
+  <button id="later">Pay later (pending, like Klarna)</button>
+</p>
 <script>
   // Each click creates the next order number: 1001, 1002, ... (kept in this browser)
-  document.getElementById('buy').onclick = function () {
+  function placeOrder(status) {
     var n = parseInt(localStorage.getItem('order_counter') || '1000', 10) + 1;
     localStorage.setItem('order_counter', String(n));
-    location.href = 'thankyou.html?order=' + n + '&value=129.00&currency=USD';
-  };
+    // A real store keeps the email on its server at checkout. The lab keeps it in this
+    // browser for the server hand-off. Never put an email in the URL: GA4 would collect it.
+    localStorage.setItem('email_' + n, document.getElementById('email').value);
+    location.href = 'thankyou.html?order=' + n + '&value=129.00&currency=USD&status=' + status;
+  }
+  document.getElementById('buy').onclick = function () { placeOrder('paid'); };
+  document.getElementById('later').onclick = function () { placeOrder('pending'); };
 </script>
 </body>
 </html>
