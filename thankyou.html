@@ -15,7 +15,7 @@
   // false = the page sends a purchase for every order, paid or not
   //         (the WooCommerce + Klarna bug: an unpaid order counted as a sale).
   // true  = the page sends a purchase only when the payment is confirmed.
-  var PAID_ONLY = false;
+  var PAID_ONLY = true;
 
   var q = new URLSearchParams(location.search);
   var order = q.get('order');
